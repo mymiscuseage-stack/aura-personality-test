@@ -1,0 +1,121 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-bg-primary text-text-primary font-sans antialiased;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-bg-secondary;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-border-default rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-border-hover;
+}
+
+/* Selection */
+::selection {
+  @apply bg-accent-gold/30 text-text-primary;
+}
+
+/* Focus ring */
+*:focus-visible {
+  @apply outline-none ring-2 ring-accent-gold/50 ring-offset-2 ring-offset-bg-primary;
+}
+
+/* Base typography */
+h1, h2, h3, h4, h5, h6 {
+  @apply font-display text-text-primary;
+}
+
+/* Utility classes */
+@layer components {
+  .card {
+    @apply bg-bg-surface border border-border-subtle rounded-2xl p-6 shadow-card;
+  }
+
+  .card-elevated {
+    @apply bg-bg-elevated border border-border-subtle rounded-2xl p-6 shadow-elevated;
+  }
+
+  .card-hover {
+    @apply card transition-all duration-400 ease-smooth hover:shadow-card-hover hover:border-border-hover;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center px-6 py-3 bg-gradient-aurora text-text-inverse font-medium rounded-xl transition-all duration-400 ease-smooth hover:shadow-glow-gold hover:scale-[1.02] active:scale-[0.98];
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center px-6 py-3 bg-bg-elevated border border-border-default text-text-primary font-medium rounded-xl transition-all duration-400 ease-smooth hover:border-border-hover hover:bg-bg-surface;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center px-6 py-3 text-text-secondary font-medium rounded-xl transition-all duration-400 ease-smooth hover:text-text-primary hover:bg-bg-surface;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 bg-bg-surface border border-border-subtle rounded-xl text-text-primary placeholder:text-text-muted focus:border-accent-gold/50 focus:ring-1 focus:ring-accent-gold/30 transition-all duration-300;
+  }
+
+  .glass {
+    @apply bg-bg-surface/60 backdrop-blur-xl border border-border-subtle;
+  }
+
+  .text-gradient {
+    @apply bg-gradient-aurora bg-clip-text text-transparent;
+  }
+
+  .section-spacing {
+    @apply py-20 md:py-30;
+  }
+
+  .container-aura {
+    @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+}
+
+/* Animations */
+@layer utilities {
+  .animate-delay-100 { animation-delay: 100ms; }
+  .animate-delay-200 { animation-delay: 200ms; }
+  .animate-delay-300 { animation-delay: 300ms; }
+  .animate-delay-400 { animation-delay: 400ms; }
+  .animate-delay-500 { animation-delay: 500ms; }
+
+  .stagger-children > * {
+    @apply animate-fade-up;
+  }
+  .stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+  .stagger-children > *:nth-child(2) { animation-delay: 100ms; }
+  .stagger-children > *:nth-child(3) { animation-delay: 200ms; }
+  .stagger-children > *:nth-child(4) { animation-delay: 300ms; }
+  .stagger-children > *:nth-child(5) { animation-delay: 400ms; }
+  .stagger-children > *:nth-child(6) { animation-delay: 500ms; }
+}

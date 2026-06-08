@@ -1,0 +1,434 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  SUPERADMIN
+  ADVISOR
+  CONTENT_MANAGER
+  SUPPORT
+  FINANCE
+  OWNER
+}
+
+enum AccessType {
+  SINGLE_TEST
+  MONTHLY
+  VOUCHER
+  ADMIN_GRANT
+}
+
+enum AccessStatus {
+  ACTIVE
+  CONSUMED
+  EXPIRED
+  REVOKED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  STUB
+  QRIS
+}
+
+enum PaymentProductType {
+  SINGLE_TEST
+  MONTHLY_SUBSCRIPTION
+}
+
+enum VoucherStatus {
+  ACTIVE
+  INACTIVE
+  EXPIRED
+}
+
+enum TestSessionStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETED
+  SCORED
+  RESULT_GENERATED
+}
+
+enum AiLogType {
+  RESULT_INTERPRETATION
+  FOLLOW_UP
+}
+
+enum PdfExportStatus {
+  PENDING
+  GENERATED
+  FAILED
+}
+
+model User {
+  id                String              @id @default(cuid())
+  name              String?
+  email             String?             @unique
+  emailVerified     DateTime?
+  passwordHash      String?
+  image             String?
+  role              UserRole            @default(USER)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  accounts          Account[]
+  sessions          Session[]
+  payments          Payment[]
+  accessPasses      AccessPass[]
+  voucherRedemptions VoucherRedemption[]
+  testSessions      TestSession[]
+  aiLogs            AiLog[]
+  pdfExports        PdfExport[]
+  coachingRequests   CoachingRequest[]
+  preferences        UserPreference?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Voucher {
+  id              String              @id @default(cuid())
+  code            String              @unique
+  accessType      AccessType
+  maxUsage        Int
+  usedCount       Int                 @default(0)
+  validFrom       DateTime
+  validUntil      DateTime
+  status          VoucherStatus       @default(ACTIVE)
+  metadata        Json?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  redemptions     VoucherRedemption[]
+}
+
+model VoucherRedemption {
+  id           String   @id @default(cuid())
+  voucherId    String
+  userId       String
+  accessPassId String?
+  redeemedAt   DateTime @default(now())
+  voucher      Voucher  @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessPass   AccessPass? @relation(fields: [accessPassId], references: [id], onDelete: SetNull)
+
+  @@unique([voucherId, userId])
+}
+
+model Payment {
+  id                 String             @id @default(cuid())
+  userId             String
+  provider           PaymentProvider    @default(STUB)
+  externalReference  String             @unique
+  amount             Int
+  currency           String             @default("IDR")
+  productType        PaymentProductType
+  status             PaymentStatus      @default(PENDING)
+  paidAt             DateTime?
+  expiresAt          DateTime?
+  rawRequest         Json?
+  rawResponse        Json?
+  rawWebhook         Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessPasses       AccessPass[]
+}
+
+model AccessPass {
+  id                  String           @id @default(cuid())
+  userId              String
+  paymentId           String?
+  type                AccessType
+  status              AccessStatus     @default(ACTIVE)
+  startsAt            DateTime         @default(now())
+  expiresAt           DateTime?
+  remainingUses       Int?
+  sourceLabel         String
+  grantedByAdminId    String?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payment             Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  voucherRedemptions  VoucherRedemption[]
+  testSessions        TestSession[]
+}
+
+model Test {
+  id              String          @id @default(cuid())
+  slug            String          @unique
+  title           String
+  description     String?
+  instructions    String?
+  isActive        Boolean         @default(true)
+  version         Int             @default(1)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  questions       Question[]
+  sessions        TestSession[]
+  scoringRules    ScoringRule[]
+  resultProfiles  ResultProfile[]
+}
+
+model Question {
+  id               String   @id @default(cuid())
+  testId           String
+  prompt           String
+  description      String?
+  type             String
+  orderIndex       Int
+  options          Json?
+  scoringMetadata  Json?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  test             Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  answers          Answer[]
+
+  @@unique([testId, orderIndex])
+}
+
+model TestSession {
+  id                 String             @id @default(cuid())
+  userId             String
+  testId             String
+  accessPassId       String?
+  status             TestSessionStatus  @default(DRAFT)
+  startedAt          DateTime           @default(now())
+  completedAt        DateTime?
+  rawScore           Json?
+  scoringBreakdown   Json?
+  resultProfileId    String?
+  resultGeneratedAt  DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  test               Test               @relation(fields: [testId], references: [id], onDelete: Cascade)
+  accessPass         AccessPass?        @relation(fields: [accessPassId], references: [id], onDelete: SetNull)
+  answers            Answer[]
+  resultProfile      ResultProfile?     @relation(fields: [resultProfileId], references: [id], onDelete: SetNull)
+  testResult         TestResult?
+  aiLogs             AiLog[]
+  pdfExports         PdfExport[]
+}
+
+model Answer {
+  id            String   @id @default(cuid())
+  sessionId     String
+  questionId    String
+  answerValue   Json
+  answerText    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  session       TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question      Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, questionId])
+}
+
+model ScoringRule {
+  id           String   @id @default(cuid())
+  testId       String
+  name         String
+  version      Int      @default(1)
+  ruleType     String
+  config       Json
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  test         Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+}
+
+model ResultProfile {
+  id                  String   @id @default(cuid())
+  testId              String
+  code                String
+  title               String
+  summary             String?
+  interpretationSeed  Json?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  test                Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  sessions            TestSession[]
+  results             TestResult[]
+
+  @@unique([testId, code])
+}
+
+model TestResult {
+  id                   String   @id @default(cuid())
+  sessionId            String   @unique
+  resultProfileId      String
+  calculatedScore      Json
+  scoringBreakdown     Json
+  executiveSummary     String?
+  personalityProfile   String?
+  strengths            Json?
+  weaknesses           Json?
+  blindSpots           Json?
+  leadershipInsight    String?
+  teamworkInsight      String?
+  growthRoadmap        Json?
+  actionPlan           Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  session              TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  resultProfile        ResultProfile @relation(fields: [resultProfileId], references: [id], onDelete: Cascade)
+}
+
+model AiLog {
+  id             String    @id @default(cuid())
+  userId         String
+  sessionId      String
+  type           AiLogType
+  requestPayload Json
+  responsePayload Json?
+  model          String
+  provider       String
+  status         String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session        TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model PdfExport {
+  id             String          @id @default(cuid())
+  userId         String
+  sessionId      String
+  status         PdfExportStatus @default(PENDING)
+  storagePath    String?
+  payload        Json?
+  generatedAt    DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session        TestSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+// ===== AURA v2.0 New Models =====
+
+enum CoachingStatus {
+  PENDING
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationChannel {
+  TELEGRAM
+  EMAIL
+  IN_APP
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model CoachingRequest {
+  id              String         @id @default(cuid())
+  userId          String
+  name            String
+  contact         String
+  essay           String?
+  status          CoachingStatus @default(PENDING)
+  scheduledAt     DateTime?
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model NotificationLog {
+  id              String             @id @default(cuid())
+  userId          String?
+  channel         NotificationChannel
+  status          NotificationStatus @default(PENDING)
+  recipient       String
+  subject         String?
+  body            String
+  metadata        Json?
+  sentAt          DateTime?
+  errorMessage    String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([status])
+  @@index([channel])
+  @@index([createdAt])
+}
+
+model AssessmentConfig {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  description     String?
+  isActive        Boolean  @default(true)
+  isHidden        Boolean  @default(false)
+  displayOrder    Int      @default(0)
+  price           Int?
+  icon            String?
+  color           String?
+  metadata        Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([displayOrder])
+}
+
+model UserPreference {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  language        String   @default("en")
+  theme           String   @default("dark")
+  notifications   Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
